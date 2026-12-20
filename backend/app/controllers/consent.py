@@ -102,8 +102,8 @@ def _user_latest_event(db, user_id: int) -> Optional[ConsentEvent]:
 # --------------------
 # Endpoints
 # --------------------
-@limiter.limit("30/minute", key_func=get_client_ip)
 @router.get("/consent/current", response_model=ConsentCurrentResponse)
+@limiter.limit("30/minute", key_func=get_client_ip)
 def consent_current(
     request: Request,
     current_user: Optional[User] = Depends(get_current_user_optional),
@@ -161,8 +161,8 @@ def consent_current(
     }
 
 
-@limiter.limit("10/minute", key_func=get_client_ip)
 @router.post("/consent/submit")
+@limiter.limit("10/minute", key_func=get_client_ip)
 def consent_submit(
     payload: ConsentSubmit,
     request: Request,

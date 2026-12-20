@@ -157,10 +157,14 @@ def get_phone_key(request: Request) -> str:
 
 
 # Create a single shared Limiter instance
+_ratelimit_enabled = bool(getattr(settings, "RATELIMIT_ENABLED", True))
 limiter: Limiter = Limiter(
     key_func=get_client_ip,
     storage_uri=_storage_uri_from_settings(),
+    enabled=_ratelimit_enabled,
 )
+# Ensure boolean value (SlowAPI's env loader can overwrite enabled with a truthy string like "false")
+limiter.enabled = _ratelimit_enabled
 
 
 def rate_limit_handler(request: Request, exc: RateLimitExceeded):
@@ -180,8 +184,9 @@ def init_rate_limiter(app: FastAPI) -> None:
     # Make limiter available to request state if needed and for decorators imported elsewhere
     app.state.limiter = limiter
 
-    # Middleware attaches rate-limit headers and tracks windows
-    app.add_middleware(SlowAPIMiddleware)
+    if limiter.enabled:
+        # Middleware attaches rate-limit headers and tracks windows
+        app.add_middleware(SlowAPIMiddleware)
 
     # Register a generic 429 handler
     app.add_exception_handler(RateLimitExceeded, rate_limit_handler)

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status, Depends, Body, Header
+from fastapi import APIRouter, HTTPException, Request, status, Depends, Body, Header
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from app.schemas.user import (
@@ -30,9 +30,9 @@ from app.limits import limiter, get_phone_key
 router = APIRouter()
 
 
-@limiter.limit("5/minute")
 @router.post("/signup", response_model=UserRead)
-def signup(user_in: UserCreate):
+@limiter.limit("5/minute")
+def signup(request: Request, user_in: UserCreate):
     """Create a new user (minimal implementation)."""
     from app.main import SessionLocal
 
@@ -109,10 +109,10 @@ def token(form_data: OAuth2PasswordRequestForm = Depends()):
         db.close()
 
 
-@limiter.limit("3/minute")
 @router.post("/password-reset/request")
+@limiter.limit("3/minute")
 def password_reset_request(
-    payload: PasswordResetRequest, locale: str = Depends(get_locale)
+    request: Request, payload: PasswordResetRequest, locale: str = Depends(get_locale)
 ):
     """Generate a password reset token and (stub) send it to the user's email."""
     from app.main import SessionLocal
@@ -150,10 +150,10 @@ def password_reset_request(
         db.close()
 
 
-@limiter.limit("3/minute")
 @router.post("/password-reset/confirm")
+@limiter.limit("3/minute")
 def password_reset_confirm(
-    payload: PasswordResetConfirm, locale: str = Depends(get_locale)
+    request: Request, payload: PasswordResetConfirm, locale: str = Depends(get_locale)
 ):
     from app.main import SessionLocal
 
@@ -302,7 +302,6 @@ def verify_confirm(token: str):
     user_id = int(payload["sub"])
     from app.main import SessionLocal
 
-<<<<<<< HEAD
     db: Session = SessionLocal()
     try:
         user = db.query(User).filter(User.id == user_id).first()
@@ -316,9 +315,9 @@ def verify_confirm(token: str):
         db.close()
 
 
-@limiter.limit("10/minute")
 @router.post("/login")
-def login_json(payload: dict = Body(...)):
+@limiter.limit("10/minute")
+def login_json(request: Request, payload: dict = Body(...)):
     """JSON-based login: accepts {email, password} or {username, password}.
     For dev convenience, if only {phone} is provided, it will attempt email = f"{phone}@example.com".
     """
@@ -394,9 +393,9 @@ def me(authorization: str | None = Header(None)):
         db.close()
 
 
-@limiter.limit("5 per 15 minutes", key_func=get_phone_key)
 @router.post("/otp/request")
-def otp_request(payload: dict = Body(...)):
+@limiter.limit("5 per 15 minutes", key_func=get_phone_key)
+def otp_request(request: Request, payload: dict = Body(...)):
     """Send OTP via Twilio Verify or return preview in dev mode."""
     phone = payload.get("phone")
 
@@ -415,9 +414,9 @@ def otp_request(payload: dict = Body(...)):
         raise HTTPException(status_code=500, detail="Failed to send verification code")
 
 
-@limiter.limit("10 per hour", key_func=get_phone_key)
 @router.post("/verify-otp")
-def verify_otp(payload: dict = Body(...)):
+@limiter.limit("10 per hour", key_func=get_phone_key)
+def verify_otp(request: Request, payload: dict = Body(...)):
     """Verify OTP via Twilio Verify (or dev fallback) then create/login user and issue tokens."""
     from app.main import SessionLocal
 
@@ -500,6 +499,5 @@ def verify_otp(payload: dict = Body(...)):
             "refresh_token": refresh_plain,
             "user": {"id": user.id, "email": user.email},
         }
-
-
->>>>>>> feat/android-flavors-otp-version-bump
+    finally:
+        db.close()
