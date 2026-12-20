@@ -1,21 +1,22 @@
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '@/theme';
+import { SoulBackground } from '@/components/SoulBackground';
+import { spacing } from '@/theme';
+import type { MoodScore } from '@/types/entries';
 
-export function ScreenContainer({ children }: PropsWithChildren) {
+interface ScreenContainerProps extends PropsWithChildren {
+  moodScore?: MoodScore;
+}
+
+export function ScreenContainer({ moodScore = 4, children }: ScreenContainerProps) {
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SoulBackground moodScore={moodScore}>
       <View style={styles.content}>{children}</View>
-    </SafeAreaView>
+    </SoulBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   content: {
     flex: 1,
     padding: spacing.lg,
