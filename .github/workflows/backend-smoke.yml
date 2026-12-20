@@ -38,9 +38,6 @@ jobs:
     name: Backend Smoke + Headers
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: Mood
 
     env:
       DEFAULT_BASE: https://api-staging.soulapp.app
@@ -89,11 +86,11 @@ jobs:
         run: |
           BASE='${{ steps.cfg.outputs.base }}' \
           STRICT_READY='${{ steps.cfg.outputs.strict_ready }}' \
-          bash Mood/scripts/smoke.sh
+          bash scripts/smoke.sh
 
       - name: Security headers validation
         run: |
           # ORIGIN is optional; script will skip CORS preflight when empty
           BASE='${{ steps.cfg.outputs.base }}' \
           ORIGIN='${{ steps.cfg.outputs.origin }}' \
-          bash Mood/scripts/headers.sh
+          bash scripts/headers.sh
