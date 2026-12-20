@@ -10,11 +10,17 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { PageContainer } from '@/components/PageContainer';
 import { SoulBackground } from '@/components/SoulBackground';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { AMBIENT_SOUNDS, type AmbientSoundId } from '@/features/unwind/exercises';
+import {
+  isAmbientAudioSupported,
+  startAmbientSound,
+  stopAmbientSound,
+} from '@/services/ambientAudio';
 import { useEntriesStore } from '@/store/entriesStore';
-import { colors, getMoodTheme, radii, spacing, typography } from '@/theme';
+import { colors, fonts, getMoodTheme, radii, spacing, typography } from '@/theme';
 import { selectionHaptic, successHaptic } from '@/utils/haptics';
 
 const MEDITATION_DURATIONS = [5, 10, 15] as const;
@@ -40,10 +46,27 @@ export default function MeditationScreen() {
   const [durationMin, setDurationMin] = useState<number>(5);
   const [remainingSec, setRemainingSec] = useState<number>(5 * 60);
   const [selectedSound, setSelectedSound] = useState<AmbientSoundId>('rain');
+  const [isMuted, setIsMuted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [completed, setCompleted] = useState(false);
 
   const pulse = useSharedValue(0);
+
+  // Stop ambient sound cleanly on unmount
+  useEffect(() => {
+    return () => {
+      stopAmbientSound();
+    };
+  }, []);
+
+  // Sync procedural ambient audio with play state, sound choice, and mute
+  useEffect(() => {
+    if (isPlaying && !isMuted && selectedSound !== 'silence') {
+      startAmbientSound(selectedSound, 0.34);
+    } else {
+      stopAmbientSound();
+    }
+  }, [isPlaying, isMuted, selectedSound]);
 
   useEffect(() => {
     if (!isPlaying) {
@@ -67,6 +90,7 @@ export default function MeditationScreen() {
         if (prev <= 1) {
           setIsPlaying(false);
           setCompleted(true);
+          stopAmbientSound();
           successHaptic();
           return 0;
         }
@@ -77,7 +101,7 @@ export default function MeditationScreen() {
   }, [isPlaying]);
 
   const haloStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 0.94 + 0.16 * pulse.value }],
+    transform: [{ scale: 0.94 + 0.18 * pulse.value }],
     opacity: 0.55 + 0.35 * pulse.value,
   }));
 
@@ -112,6 +136,7 @@ export default function MeditationScreen() {
     setIsPlaying(false);
     setCompleted(false);
     setRemainingSec(durationMin * 60);
+    stopAmbientSound();
   };
 
   return (
@@ -120,157 +145,173 @@ export default function MeditationScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top bar */}
-        <View style={styles.topBar}>
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={10}
-            style={styles.backButton}
-            accessibilityLabel="Back"
-          >
-            <Ionicons name="arrow-back" size={20} color={colors.ink} />
-          </Pressable>
-          <Text style={styles.topLabel}>Unwind</Text>
-          <View style={styles.topSpacer} />
-        </View>
-
-        <Text style={styles.title}>Guided Meditation</Text>
-        <Text style={styles.subtitle}>
-          A quiet breathing space inspired by SOUL’s original 5-minute timer.
-        </Text>
-
-        {/* Animated Breathing Halo */}
-        <View style={styles.stage}>
-          <Animated.View
-            style={[styles.haloRing, { backgroundColor: theme.auraColor }, haloStyle]}
-          />
-          <Animated.View
-            style={[
-              styles.coreCircle,
-              { backgroundColor: theme.characterFill, borderColor: theme.accent },
-              coreStyle,
-            ]}
-          >
-            <Ionicons name="moon-outline" size={24} color={theme.accent} />
-            <Text style={styles.bigTimer}>{formatTimer(remainingSec)}</Text>
-            <Text style={styles.soundCaption}>{activeSoundObj.label}</Text>
-          </Animated.View>
-        </View>
-
-        <Text style={styles.cueText}>
-          {completed
-            ? 'Session complete. Carry this calm slowly back into your day.'
-            : MINDFUL_CUES[cueIndex]}
-        </Text>
-
-        {/* Duration & Play Controls */}
-        <SurfaceCard style={styles.card}>
-          <Text style={styles.sectionLabel}>Session length</Text>
-          <View style={styles.durationRow}>
-            {MEDITATION_DURATIONS.map((mins) => {
-              const selected = durationMin === mins;
-              return (
-                <Pressable
-                  key={mins}
-                  onPress={() => selectDuration(mins)}
-                  style={[
-                    styles.durationPill,
-                    selected && {
-                      backgroundColor: theme.accentSoft,
-                      borderColor: theme.accent,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.durationText,
-                      selected && { color: theme.accent, fontWeight: '700' },
-                    ]}
-                  >
-                    {mins} min
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <View style={styles.actionRow}>
+        <PageContainer>
+          <View style={styles.topBar}>
             <Pressable
-              onPress={togglePlay}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                { backgroundColor: theme.accent },
-                pressed && { opacity: 0.9 },
-              ]}
+              onPress={() => router.back()}
+              hitSlop={10}
+              style={styles.backButton}
+              accessibilityLabel="Back"
+            >
+              <Ionicons name="arrow-back" size={20} color={colors.ink} />
+            </Pressable>
+            <Text style={styles.topLabel}>Unwind</Text>
+            <Pressable
+              onPress={() => {
+                selectionHaptic();
+                setIsMuted((m) => !m);
+              }}
+              hitSlop={10}
+              style={styles.backButton}
+              accessibilityLabel={isMuted ? 'Unmute ambient sound' : 'Mute ambient sound'}
             >
               <Ionicons
-                name={isPlaying ? 'pause' : 'play'}
-                size={18}
-                color="#FFFFFF"
+                name={isMuted || selectedSound === 'silence' ? 'volume-mute-outline' : 'volume-medium-outline'}
+                size={20}
+                color={colors.ink}
               />
-              <Text style={styles.primaryButtonText}>
-                {isPlaying ? 'Pause' : completed ? 'Restart session' : 'Begin meditation'}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={handleReset}
-              style={styles.resetButton}
-              accessibilityLabel="Reset meditation timer"
-            >
-              <Ionicons name="refresh" size={20} color={colors.inkMuted} />
             </Pressable>
           </View>
-        </SurfaceCard>
 
-        {/* Ambient Sound Selector UI */}
-        <SurfaceCard style={styles.card}>
-          <View style={styles.soundHeader}>
-            <Ionicons name="musical-notes-outline" size={18} color={colors.ink} />
-            <Text style={styles.sectionLabel}>Ambient soundscape</Text>
+          <Text style={styles.title}>Guided Meditation</Text>
+          <Text style={styles.subtitle}>
+            Settle into a gentle breathing halo with calming ambient sound.
+          </Text>
+
+          {/* Animated Breathing Halo */}
+          <View style={styles.stage}>
+            <Animated.View
+              style={[styles.haloRing, { backgroundColor: theme.auraColor }, haloStyle]}
+            />
+            <Animated.View
+              style={[
+                styles.coreCircle,
+                { backgroundColor: theme.characterFill, borderColor: theme.accent },
+                coreStyle,
+              ]}
+            >
+              <Ionicons name="moon-outline" size={24} color={theme.accent} />
+              <Text style={styles.bigTimer}>{formatTimer(remainingSec)}</Text>
+              <Text style={styles.soundCaption}>
+                {isPlaying && !isMuted && selectedSound !== 'silence' && isAmbientAudioSupported
+                  ? `Playing · ${activeSoundObj.label}`
+                  : activeSoundObj.label}
+              </Text>
+            </Animated.View>
           </View>
-          <View style={styles.soundList}>
-            {AMBIENT_SOUNDS.map((sound) => {
-              const selected = sound.id === selectedSound;
-              return (
-                <Pressable
-                  key={sound.id}
-                  onPress={() => {
-                    selectionHaptic();
-                    setSelectedSound(sound.id);
-                  }}
-                  style={[
-                    styles.soundRow,
-                    selected && {
-                      backgroundColor: theme.accentSoft,
-                      borderColor: theme.accent,
-                    },
-                  ]}
-                >
-                  <View>
+
+          <Text style={styles.cueText}>
+            {completed
+              ? 'Session complete. Carry this calm slowly back into your day.'
+              : MINDFUL_CUES[cueIndex]}
+          </Text>
+
+          {/* Duration & Controls */}
+          <SurfaceCard style={styles.card}>
+            <Text style={styles.sectionLabel}>Session length</Text>
+            <View style={styles.durationRow}>
+              {MEDITATION_DURATIONS.map((mins) => {
+                const selected = durationMin === mins;
+                return (
+                  <Pressable
+                    key={mins}
+                    onPress={() => selectDuration(mins)}
+                    style={[
+                      styles.durationPill,
+                      selected && {
+                        backgroundColor: theme.accentSoft,
+                        borderColor: theme.accent,
+                      },
+                    ]}
+                  >
                     <Text
                       style={[
-                        styles.soundName,
-                        selected && { color: theme.accent, fontWeight: '700' },
+                        styles.durationText,
+                        selected && { color: theme.accent, fontFamily: fonts.bodyBold },
                       ]}
                     >
-                      {sound.label}
+                      {mins} min
                     </Text>
-                    <Text style={styles.soundDesc}>{sound.description}</Text>
-                  </View>
-                  {selected ? (
-                    <Ionicons name="checkmark-circle" size={20} color={theme.accent} />
-                  ) : (
-                    <Ionicons name="ellipse-outline" size={18} color={colors.inkSubtle} />
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={styles.audioNote}>
-            Visual breathing guidance runs offline now; bundled ambient audio tracks will
-            connect here once sound assets are added.
-          </Text>
-        </SurfaceCard>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.actionRow}>
+              <Pressable
+                onPress={togglePlay}
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  { backgroundColor: theme.accent },
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <Ionicons
+                  name={isPlaying ? 'pause' : 'play'}
+                  size={18}
+                  color="#FFFFFF"
+                />
+                <Text style={styles.primaryButtonText}>
+                  {isPlaying ? 'Pause' : completed ? 'Restart session' : 'Begin meditation'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={handleReset}
+                style={styles.resetButton}
+                accessibilityLabel="Reset meditation timer"
+              >
+                <Ionicons name="refresh" size={20} color={colors.inkMuted} />
+              </Pressable>
+            </View>
+          </SurfaceCard>
+
+          {/* Ambient Soundscape Selector */}
+          <SurfaceCard style={styles.card}>
+            <View style={styles.soundHeader}>
+              <Ionicons name="musical-notes-outline" size={18} color={theme.accent} />
+              <Text style={styles.sectionLabel}>Ambient soundscape</Text>
+            </View>
+            <View style={styles.soundList}>
+              {AMBIENT_SOUNDS.map((sound) => {
+                const selected = sound.id === selectedSound;
+                return (
+                  <Pressable
+                    key={sound.id}
+                    onPress={() => {
+                      selectionHaptic();
+                      setSelectedSound(sound.id);
+                      setIsMuted(false);
+                    }}
+                    style={[
+                      styles.soundRow,
+                      selected && {
+                        backgroundColor: theme.accentSoft,
+                        borderColor: theme.accent,
+                      },
+                    ]}
+                  >
+                    <View>
+                      <Text
+                        style={[
+                          styles.soundName,
+                          selected && { color: theme.accent, fontFamily: fonts.bodyBold },
+                        ]}
+                      >
+                        {sound.label}
+                      </Text>
+                      <Text style={styles.soundDesc}>{sound.description}</Text>
+                    </View>
+                    {selected ? (
+                      <Ionicons name="checkmark-circle" size={20} color={theme.accent} />
+                    ) : (
+                      <Ionicons name="ellipse-outline" size={18} color={colors.inkSubtle} />
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </SurfaceCard>
+        </PageContainer>
       </ScrollView>
     </SoulBackground>
   );
@@ -278,7 +319,6 @@ export default function MeditationScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
   },
@@ -289,9 +329,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -301,9 +341,6 @@ const styles = StyleSheet.create({
   topLabel: {
     ...typography.overline,
     color: colors.inkMuted,
-  },
-  topSpacer: {
-    width: 38,
   },
   title: {
     ...typography.hero,
@@ -315,29 +352,29 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxs,
   },
   stage: {
-    height: 236,
+    height: 246,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.sm,
   },
   haloRing: {
     position: 'absolute',
-    width: 214,
-    height: 214,
-    borderRadius: 107,
+    width: 224,
+    height: 224,
+    borderRadius: 112,
   },
   coreCircle: {
-    width: 162,
-    height: 162,
-    borderRadius: 81,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
   },
   bigTimer: {
-    fontSize: 30,
-    fontWeight: '700',
+    fontFamily: fonts.headingSemiBold,
+    fontSize: 32,
     color: colors.ink,
     letterSpacing: -0.5,
   },
@@ -346,12 +383,14 @@ const styles = StyleSheet.create({
     color: colors.inkMuted,
   },
   cueText: {
-    ...typography.body,
+    fontFamily: fonts.headingItalic,
+    fontSize: 16,
+    lineHeight: 24,
     color: colors.inkMuted,
     textAlign: 'center',
     paddingHorizontal: spacing.md,
     marginBottom: spacing.lg,
-    minHeight: 44,
+    minHeight: 48,
   },
   card: {
     marginBottom: spacing.md,
@@ -359,7 +398,6 @@ const styles = StyleSheet.create({
   sectionLabel: {
     ...typography.subtitle,
     color: colors.ink,
-    fontWeight: '600',
   },
   durationRow: {
     flexDirection: 'row',
@@ -369,7 +407,7 @@ const styles = StyleSheet.create({
   },
   durationPill: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: radii.md,
     backgroundColor: colors.background,
     borderWidth: 1,
@@ -395,8 +433,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
   },
   primaryButtonText: {
+    fontFamily: fonts.bodySemiBold,
     fontSize: 15,
-    fontWeight: '600',
     color: '#FFFFFF',
   },
   resetButton: {
@@ -423,24 +461,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: spacing.sm,
-    borderRadius: radii.md,
+    borderRadius: radii.sm,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
   },
   soundName: {
-    ...typography.caption,
+    fontFamily: fonts.bodySemiBold,
     fontSize: 14,
     color: colors.ink,
   },
   soundDesc: {
+    fontFamily: fonts.bodyRegular,
     fontSize: 12,
     color: colors.inkSubtle,
     marginTop: 2,
-  },
-  audioNote: {
-    ...typography.caption,
-    color: colors.inkSubtle,
-    marginTop: spacing.sm,
   },
 });

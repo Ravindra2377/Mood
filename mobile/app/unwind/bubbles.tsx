@@ -7,6 +7,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { PageContainer } from '@/components/PageContainer';
 import { SoulBackground } from '@/components/SoulBackground';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useEntriesStore } from '@/store/entriesStore';
@@ -98,6 +99,7 @@ export default function BubblesScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <PageContainer>
         <View style={styles.topBar}>
           <Pressable
             onPress={() => router.back()}
@@ -159,6 +161,7 @@ export default function BubblesScreen() {
             </Text>
           </Pressable>
         </SurfaceCard>
+        </PageContainer>
       </ScrollView>
     </SoulBackground>
   );
@@ -166,7 +169,6 @@ export default function BubblesScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
   },

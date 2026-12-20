@@ -8,6 +8,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { PageContainer } from '@/components/PageContainer';
 import { SoulBackground } from '@/components/SoulBackground';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import {
@@ -149,6 +150,7 @@ export default function BreathingScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <PageContainer>
         {/* Top bar */}
         <View style={styles.topBar}>
           <Pressable
@@ -333,6 +335,7 @@ export default function BreathingScreen() {
             </Pressable>
           </View>
         </SurfaceCard>
+        </PageContainer>
       </ScrollView>
     </SoulBackground>
   );
@@ -340,7 +343,6 @@ export default function BreathingScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
   },

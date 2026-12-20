@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PageContainer } from '@/components/PageContainer';
 import { SoulBackground } from '@/components/SoulBackground';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { GROUNDING_STEPS } from '@/features/unwind/exercises';
@@ -51,6 +52,7 @@ export default function GroundingScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <PageContainer>
         <View style={styles.topBar}>
           <Pressable
             onPress={() => router.back()}
@@ -172,6 +174,7 @@ export default function GroundingScreen() {
             </Pressable>
           </SurfaceCard>
         )}
+        </PageContainer>
       </ScrollView>
     </SoulBackground>
   );
@@ -179,7 +182,6 @@ export default function GroundingScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
   },

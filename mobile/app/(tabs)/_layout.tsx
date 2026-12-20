@@ -1,8 +1,8 @@
-import type { ColorValue } from 'react-native';
+import { StyleSheet, View, type ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useEntriesStore } from '@/store/entriesStore';
-import { colors, getMoodTheme } from '@/theme';
+import { colors, fonts, getMoodTheme, radii } from '@/theme';
 import { selectionHaptic } from '@/utils/haptics';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -27,25 +27,25 @@ function tabIcon(focusedName: IconName, unfocusedName: IconName) {
 
 export default function TabsLayout() {
   const activeThemeMood = useEntriesStore((state) => state.activeThemeMood);
-  const accent = getMoodTheme(activeThemeMood).accent;
+  const theme = getMoodTheme(activeThemeMood);
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: accent,
+        tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: colors.inkSubtle,
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 64,
+          height: 68,
           paddingTop: 6,
-          paddingBottom: 8,
+          paddingBottom: 10,
         },
         tabBarLabelStyle: {
+          fontFamily: fonts.bodySemiBold,
           fontSize: 11,
-          fontWeight: '600',
         },
       }}
       screenListeners={{
@@ -69,6 +69,28 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="unwind"
+        options={{
+          title: 'Unwind',
+          tabBarIcon: ({ focused }) => (
+            <View
+              style={[
+                styles.unwindCenterPill,
+                {
+                  backgroundColor: focused ? theme.accent : theme.accentSoft,
+                },
+              ]}
+            >
+              <Ionicons
+                name={focused ? 'leaf' : 'leaf-outline'}
+                size={20}
+                color={focused ? '#FFFFFF' : theme.accent}
+              />
+            </View>
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="history"
         options={{
           title: 'History',
@@ -79,16 +101,19 @@ export default function TabsLayout() {
         name="insights"
         options={{
           title: 'Insights',
-          tabBarIcon: tabIcon('analytics', 'analytics-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: tabIcon('person', 'person-outline'),
+          tabBarIcon: tabIcon('sparkles', 'sparkles-outline'),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  unwindCenterPill: {
+    width: 40,
+    height: 28,
+    borderRadius: radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
