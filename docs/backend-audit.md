@@ -36,20 +36,22 @@ The backend currently mounts **14 controllers (72 routes)**. To keep SOUL focuse
 
 > Once Phase 5–7 mobile integration is complete, any unused deferred controllers can be cleanly archived or feature-flagged off without disrupting core tables.
 
-## 3. Recommended Simplifications Before Production Launch
+## 3. High-Priority Structural Fixes (Completed)
 
-These items are **not** blocking local development or Phases 4–5, but should be addressed before deploying to production PostgreSQL:
+1. **Alembic migration graph repaired (`backend/alembic/versions/`)**:
+   - Registered all remaining SQLAlchemy models in `backend/app/models/__init__.py` and replaced the broken/branched legacy migration files with a clean, verified baseline migration (`initial_schema`), tested end-to-end with `alembic upgrade head` -> `downgrade base` -> `upgrade head`.
+2. **Centralized DB sessions (`backend/app/database.py`)**:
+   - Extracted `engine`, `SessionLocal`, and a FastAPI `get_db()` dependency generator into `app/database.py` (while re-exporting `engine`/`SessionLocal` from `app.main` for test compatibility). Migrated `dependencies.py`, `auth.py`, `moods.py`, `profile.py`, `privacy.py`, and `consent.py` to `Depends(get_db)`.
+3. **Unified authentication (`backend/app/dependencies.py`)**:
+   - Removed duplicate `get_current_user` from `app/controllers/moods.py` and duplicate bearer-token parsing from `auth.py`'s `/me`, routing all core endpoints through `app.dependencies.get_current_user`.
 
-1. **Repair Alembic migration graph (`backend/alembic/versions/`)**:
-   - Currently `alembic upgrade head` cannot traverse the history because 3 migrations reference non-existent `down_revision` IDs (`e5f6a7b8c9_add_source_ua_to_consent_audits`, `4fd1da309f17_initial`, `k1`) and there are unmerged branches.
-   - **Action**: Squash into a single verified baseline migration before provisioning the production PostgreSQL database.
-2. **Extract `app/database.py` and use `Depends(get_db)`**:
-   - Controllers currently execute `from app.main import SessionLocal` inside 70+ handlers and manually open/close sessions. Extracting `engine`, `SessionLocal`, and a `get_db()` generator into `app/database.py` removes circular imports and simplifies testing.
-3. **Remove duplicate `get_current_user` in `moods.py`**:
-   - `app/controllers/moods.py` defines its own `get_current_user` instead of importing the canonical one from `app/dependencies.py`.
-4. **Offline Sync support (Phase 6)**:
+## 4. Remaining Medium/Low Items Before Production Launch
+
+1. **Offline Sync support (Phase 6)**:
    - Add an optional client-generated idempotency key (`client_id`) and `updated_at` timestamp to `MoodEntry` and `JournalEntry`, plus a batch upsert endpoint (`POST /api/sync`) so Expo SQLite offline retries are idempotent and conflict-safe.
-5. **Deprecations**:
+2. **Migrate remaining deferred controllers to `Depends(get_db)`**:
+   - If any secondary controllers (`community`, `gamification`, `crisis`, `chat`, `timers`) are kept post-MVP, switch them from `from app.main import SessionLocal` to `Depends(get_db)`.
+3. **Deprecations (Low)**:
    - Migrate Pydantic v1 `class Config` / `orm_mode = True` to Pydantic v2 `ConfigDict(from_attributes=True)`.
    - Replace `@app.on_event("startup")` with FastAPI `lifespan`.
    - Update `datetime.utcnow()` calls in tests/helpers to `datetime.now(timezone.utc)`.

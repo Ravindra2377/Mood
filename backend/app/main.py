@@ -1,9 +1,8 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
+from app.database import DATABASE_URL, SessionLocal, engine
 from app.controllers import (
     admin as admin_controller,
     analytics as analytics_controller,
@@ -24,11 +23,6 @@ from app.limits import init_rate_limiter
 from app.models import Base
 from app.services import security
 from app.services.i18n import parse_accept_language
-
-# SQLAlchemy setup
-DATABASE_URL = settings.DATABASE_URL
-engine = create_engine(DATABASE_URL)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 app = FastAPI(title="SOUL Backend")
 
