@@ -10,16 +10,30 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { MoodCharacter } from '@/components/MoodCharacter';
 import { SoulBackground } from '@/components/SoulBackground';
 import { StorageErrorBanner } from '@/components/StorageErrorBanner';
 import { SurfaceCard } from '@/components/SurfaceCard';
+import {
+  getRecommendedExerciseForMood,
+  UNWIND_EXERCISES,
+  type UnwindExercise,
+} from '@/features/unwind/exercises';
 import { useEntriesStore } from '@/store/entriesStore';
 import { colors, getMoodTheme, MOOD_LIST, radii, spacing, typography } from '@/theme';
 import type { MoodScore } from '@/types/entries';
 import { formatLongDate, formatTime, getGreeting, toLocalDateString } from '@/utils/date';
 import { selectionHaptic, successHaptic } from '@/utils/haptics';
+
+function openExercise(exercise: UnwindExercise) {
+  selectionHaptic();
+  router.push({
+    pathname: exercise.route,
+    params: exercise.params,
+  });
+}
 
 export default function HomeScreen() {
   const moods = useEntriesStore((state) => state.moods);
@@ -33,7 +47,7 @@ export default function HomeScreen() {
   const [selectedScore, setSelectedScore] = useState<MoodScore>(activeThemeMood);
   const [note, setNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const [savedToast, setSavedToast] = useState<string | null>(null);
+  const [lastSavedScore, setLastSavedScore] = useState<MoodScore | null>(null);
 
   const todayKey = toLocalDateString();
   const moodTheme = getMoodTheme(selectedScore);
@@ -43,11 +57,16 @@ export default function HomeScreen() {
     [moods, todayKey]
   );
 
+  const suggestedExercise = useMemo(
+    () => getRecommendedExerciseForMood(lastSavedScore ?? selectedScore),
+    [lastSavedScore, selectedScore]
+  );
+
   const handleSelectMood = (score: MoodScore) => {
     selectionHaptic();
     setSelectedScore(score);
     setActiveThemeMood(score);
-    setSavedToast(null);
+    setLastSavedScore(null);
   };
 
   const handleSave = async () => {
@@ -61,7 +80,7 @@ export default function HomeScreen() {
       });
       successHaptic();
       setNote('');
-      setSavedToast('Check-in saved privately on this device.');
+      setLastSavedScore(selectedScore);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not save your check-in.';
       Alert.alert('Save failed', msg);
@@ -182,15 +201,91 @@ export default function HomeScreen() {
               </Text>
             </Pressable>
 
-            {savedToast ? (
-              <View style={styles.toastRow}>
-                <Ionicons name="checkmark-circle" size={16} color={moodTheme.accent} />
-                <Text style={[styles.toastText, { color: moodTheme.accent }]}>
-                  {savedToast}
-                </Text>
+            {/* Immediate post-check-in Unwind invitation */}
+            {lastSavedScore !== null ? (
+              <View style={styles.postSaveBlock}>
+                <View style={styles.toastRow}>
+                  <Ionicons name="checkmark-circle" size={16} color={moodTheme.accent} />
+                  <Text style={[styles.toastText, { color: moodTheme.accent }]}>
+                    Saved privately on this device.
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() => openExercise(suggestedExercise)}
+                  style={[
+                    styles.unwindPromptCard,
+                    {
+                      backgroundColor: moodTheme.accentSoft,
+                      borderColor: moodTheme.accent,
+                    },
+                  ]}
+                >
+                  <View style={styles.unwindPromptBody}>
+                    <Text style={[styles.unwindPromptOverline, { color: moodTheme.accent }]}>
+                      Take a moment to unwind
+                    </Text>
+                    <Text style={styles.unwindPromptTitle}>
+                      Try {suggestedExercise.title} ({suggestedExercise.durationLabel})
+                    </Text>
+                    <Text style={styles.unwindPromptSub}>{suggestedExercise.subtitle}</Text>
+                  </View>
+                  <Ionicons name="arrow-forward-circle" size={28} color={moodTheme.accent} />
+                </Pressable>
               </View>
             ) : null}
           </SurfaceCard>
+
+          {/* Dedicated Unwind Shelf on Home */}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Unwind</Text>
+            <Pressable
+              onPress={() => {
+                selectionHaptic();
+                router.push('/unwind');
+              }}
+              hitSlop={8}
+            >
+              <Text style={[styles.seeAllLink, { color: moodTheme.accent }]}>
+                Explore all
+              </Text>
+            </Pressable>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.unwindRail}
+            style={styles.unwindRailWrap}
+          >
+            {UNWIND_EXERCISES.map((exercise) => (
+              <Pressable
+                key={exercise.id}
+                onPress={() => openExercise(exercise)}
+                style={styles.unwindTileWrap}
+              >
+                <SurfaceCard style={styles.unwindTile}>
+                  <View
+                    style={[
+                      styles.unwindIconWrap,
+                      { backgroundColor: exercise.accentSoft },
+                    ]}
+                  >
+                    <Ionicons name={exercise.icon} size={20} color={exercise.accent} />
+                  </View>
+                  <Text style={styles.unwindTileTitle} numberOfLines={1}>
+                    {exercise.title}
+                  </Text>
+                  <Text style={styles.unwindTileSub} numberOfLines={2}>
+                    {exercise.subtitle}
+                  </Text>
+                  <Text style={[styles.unwindTileDuration, { color: exercise.accent }]}>
+                    {exercise.durationLabel}
+                  </Text>
+                </SurfaceCard>
+              </Pressable>
+            ))}
+          </ScrollView>
 
           {/* Today's Saved Check-Ins */}
           <View style={styles.sectionHeader}>
@@ -362,16 +457,46 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: 0.2,
   },
+  postSaveBlock: {
+    marginTop: spacing.md,
+    gap: spacing.sm,
+  },
   toastRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: spacing.sm,
   },
   toastText: {
     ...typography.caption,
     fontWeight: '600',
+  },
+  unwindPromptCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
+  },
+  unwindPromptBody: {
+    flex: 1,
+  },
+  unwindPromptOverline: {
+    ...typography.overline,
+    fontSize: 10,
+  },
+  unwindPromptTitle: {
+    ...typography.caption,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+    marginTop: 2,
+  },
+  unwindPromptSub: {
+    fontSize: 12,
+    color: colors.inkMuted,
+    marginTop: 1,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -387,6 +512,51 @@ const styles = StyleSheet.create({
   sectionMeta: {
     ...typography.caption,
     color: colors.inkSubtle,
+  },
+  seeAllLink: {
+    ...typography.caption,
+    fontWeight: '700',
+  },
+  unwindRailWrap: {
+    marginHorizontal: -spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  unwindRail: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+  },
+  unwindTileWrap: {
+    width: 172,
+  },
+  unwindTile: {
+    padding: spacing.md,
+    height: 152,
+    justifyContent: 'space-between',
+  },
+  unwindIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unwindTileTitle: {
+    ...typography.caption,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+    marginTop: spacing.xs,
+  },
+  unwindTileSub: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.inkMuted,
+    marginTop: 2,
+  },
+  unwindTileDuration: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: spacing.xs,
   },
   emptyCard: {
     alignItems: 'flex-start',
